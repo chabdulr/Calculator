@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>CALC3D — Every calculation. One intelligent space.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#000000;
+  --white:#FFFFFF;
+  --white-2:#F5F5F5;
+  --gray-dark:#111111;
+  --gray-med:#222222;
+  --border:#333333;
+  --muted:#999999;
+  --radius:16px;
+  --radius-sm:10px;
+  --font-display:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;background:var(--bg);color:var(--white);font-family:var(--font-display);overflow:hidden;}
+body{-webkit-font-smoothing:antialiased;}
+button{font-family:inherit;cursor:pointer;background:none;border:none;color:inherit;}
+input,select{font-family:inherit;color:inherit;}
+::selection{background:var(--white);color:var(--bg);}
+:focus-visible{outline:2px solid var(--white);outline-offset:2px;}
+.reduced-motion *{animation-duration:.001s !important;transition-duration:.001s !important;}
+
+#app{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden;}
+.hidden{display:none !important;}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+
+/* ---------- LANDING ---------- */
+#landing{
+  position:absolute;inset:0;z-index:50;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 20%, #161616 0%, #000 60%);
+  text-align:center;padding:32px;
+}
+.landing-eyebrow{
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.28em;
+  color:var(--muted);text-transform:uppercase;margin-bottom:28px;
+  border:1px solid var(--border);padding:8px 16px;border-radius:100px;
+  display:inline-flex;align-items:center;gap:8px;
+}
+.landing-eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--white);box-shadow:0 0 10px #fff;animation:pulse-dot 2.4s ease-in-out infinite;}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.3}}
+.landing h1{
+  font-size:clamp(52px,11vw,120px);font-weight:800;letter-spacing:-.04em;line-height:.92;
+  background:linear-gradient(180deg,#fff 0%,#F5F5F5 55%,#888 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.landing-sub{font-size:clamp(16px,2.4vw,21px);color:var(--white-2);margin-top:22px;font-weight:400;max-width:640px;letter-spacing:-.01em;}
+.landing-desc{font-size:14.5px;color:var(--muted);margin-top:12px;max-width:480px;line-height:1.6;}
+.landing-actions{display:flex;gap:14px;margin-top:44px;flex-wrap:wrap;justify-content:center;}
+.btn{
+  font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  padding:16px 30px;border-radius:100px;transition:transform .35s var(--ease),background .3s,color .3s,border-color .3s;
+  display:inline-flex;align-items:center;gap:8px;
+}
+.btn-primary{background:var(--white);color:#000;}
+.btn-primary:hover{transform:translateY(-2px) scale(1.02);background:var(--white-2);}
+.btn-secondary{border:1px solid var(--border);color:var(--white-2);background:rgba(255,255,255,.02);}
+.btn-secondary:hover{border-color:#555;background:rgba(255,255,255,.06);transform:translateY(-2px);}
+.landing-privacy{position:absolute;bottom:28px;font-size:11.5px;color:#666;font-family:var(--font-mono);letter-spacing:.02em;}
+
+/* ---------- LOADING ---------- */
+#loading{
+  position:absolute;inset:0;z-index:60;background:#000;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+}
+.load-mark{font-size:22px;font-weight:800;letter-spacing:.06em;}
+.load-status{font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.03em;}
+.load-bar{width:220px;height:2px;background:var(--gray-med);border-radius:2px;overflow:hidden;}
+.load-bar-fill{height:100%;width:0%;background:var(--white);transition:width .25s ease-out;}
+
+/* ---------- 3D STAGE ---------- */
+#stage{position:absolute;inset:0;z-index:1;}
+#three-canvas{position:absolute;inset:0;display:block;}
+#hotspot-layer{position:absolute;inset:0;pointer-events:none;z-index:5;}
+.hotspot{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  cursor:pointer;
+}
+.hotspot-ring{
+  width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);
+  position:relative;transition:all .3s var(--ease);
+  box-shadow:0 0 14px rgba(255,255,255,.35);
+}
+.hotspot-ring::before{
+  content:'';position:absolute;inset:4px;border-radius:50%;background:#fff;
+  animation:hotspot-pulse 2.6s ease-in-out infinite;
+}
+.hotspot-ring::after{
+  content:'';position:absolute;inset:-8px;border-radius:50%;border:1px solid rgba(255,255,255,.25);
+  opacity:0;transition:opacity .3s;
+}
+@keyframes hotspot-pulse{0%,100%{opacity:.55;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+.hotspot:hover .hotspot-ring, .hotspot:focus-visible .hotspot-ring{
+  width:22px;height:22px;border-color:#fff;box-shadow:0 0 22px rgba(255,255,255,.6);
+}
+.hotspot:hover .hotspot-ring::after{opacity:1;animation:ring-expand 1.1s var(--ease) infinite;}
+@keyframes ring-expand{0%{transform:scale(.6);opacity:.6}100%{transform:scale(1.8);opacity:0}}
+.hotspot-label{
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;color:var(--white-2);
+  background:rgba(10,10,10,.72);border:1px solid var(--border);backdrop-filter:blur(6px);
+  padding:6px 12px;border-radius:100px;white-space:nowrap;opacity:0;transform:translateY(4px);
+  transition:all .25s var(--ease);
+}
+.hotspot:hover .hotspot-label,.hotspot:focus-visible .hotspot-label{opacity:1;transform:translateY(0);}
+.hotspot-num{font-family:var(--font-mono);font-size:9.5px;color:var(--muted);margin-right:6px;}
+
+#stage-hud{position:absolute;top:26px;left:26px;right:26px;z-index:10;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;}
+.hud-mark{font-weight:800;font-size:16px;letter-spacing:.04em;pointer-events:auto;display:flex;align-items:center;gap:10px;}
+.hud-mark .sq{width:9px;height:9px;background:#fff;border-radius:2px;}
+.hud-right{display:flex;gap:10px;pointer-events:auto;}
+.icon-btn{
+  width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:rgba(10,10,10,.6);
+  backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;transition:all .25s;
+}
+.icon-btn:hover{border-color:#666;background:rgba(255,255,255,.06);}
+.icon-btn svg{width:16px;height:16px;stroke:var(--white-2);fill:none;stroke-width:1.6;}
+
+#stage-caption{
+  position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:10;text-align:center;
+  font-family:var(--font-mono);font-size:11.5px;color:var(--muted);letter-spacing:.03em;pointer-events:none;
+}
+
+/* ---------- 2D FALLBACK ---------- */
+#fallback{position:absolute;inset:0;z-index:2;background:#000;overflow-y:auto;padding:100px 24px 60px;}
+.fallback-notice{
+  max-width:600px;margin:0 auto 40px;text-align:center;font-family:var(--font-mono);
+  font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:12px;padding:14px 18px;
+}
+.fallback-grid{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;}
+.fallback-card{
+  border:1px solid var(--border);background:linear-gradient(180deg,var(--gray-dark),#000);
+  border-radius:var(--radius);padding:24px;text-align:left;transition:all .3s var(--ease);
+}
+.fallback-card:hover{border-color:#666;transform:translateY(-3px);background:var(--gray-dark);}
+.fallback-card .fc-num{font-family:var(--font-mono);font-size:11px;color:var(--muted);}
+.fallback-card h3{font-size:18px;font-weight:600;margin-top:10px;letter-spacing:-.01em;}
+.fallback-card p{font-size:12.5px;color:var(--muted);margin-top:6px;}
+
+/* ---------- CALCULATOR OVERLAY ---------- */
+#calc-overlay{
+  position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(3px);padding:20px;
+  opacity:0;pointer-events:none;transition:opacity .4s var(--ease);
+}
+#calc-overlay.open{opacity:1;pointer-events:auto;}
+.calc-panel{
+  width:100%;max-width:920px;max-height:88vh;display:flex;flex-direction:column;
+  background:rgba(14,14,14,.88);border:1px solid var(--border);border-radius:20px;
+  box-shadow:0 40px 100px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.02) inset;
+  transform:translateY(24px) scale(.97);opacity:0;transition:all .45s var(--ease);overflow:hidden;
+}
+#calc-overlay.open .calc-panel{transform:translateY(0) scale(1);opacity:1;}
+.calc-header{
+  display:flex;align-items:center;justify-content:space-between;padding:20px 24px;
+  border-bottom:1px solid var(--border);flex-shrink:0;gap:16px;
+}
+.calc-header-left h2{font-size:19px;font-weight:700;letter-spacing:-.01em;}
+.calc-header-left p{font-size:11.5px;color:var(--muted);font-family:var(--font-mono);margin-top:2px;}
+.calc-header-right{display:flex;gap:8px;}
+.calc-body{flex:1;overflow-y:auto;padding:24px;}
+.calc-nav{
+  display:flex;gap:6px;padding:12px 24px;border-bottom:1px solid var(--border);overflow-x:auto;flex-shrink:0;
+  scrollbar-width:thin;
+}
+.calc-nav::-webkit-scrollbar{height:4px;}
+.calc-nav::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+.calc-nav-btn{
+  font-size:11.5px;padding:8px 14px;border-radius:100px;border:1px solid transparent;color:var(--muted);
+  white-space:nowrap;transition:all .2s;font-weight:500;
+}
+.calc-nav-btn:hover{color:var(--white);}
+.calc-nav-btn.active{background:var(--white);color:#000;font-weight:600;}
+
+/* shared calc UI kit */
+.tabs{display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap;}
+.tab-btn{padding:9px 16px;border:1px solid var(--border);border-radius:100px;font-size:12.5px;color:var(--muted);transition:.2s;}
+.tab-btn.active{background:var(--white);color:#000;border-color:#fff;font-weight:600;}
+.tab-btn:hover:not(.active){border-color:#666;color:#fff;}
+.field-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:16px;}
+.field{display:flex;flex-direction:column;gap:6px;}
+.field label{font-size:11px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.03em;}
+.field input,.field select{
+  background:var(--gray-dark);border:1px solid var(--border);border-radius:10px;padding:12px 14px;
+  font-size:14px;color:#fff;transition:border-color .2s;font-family:var(--font-mono);
+}
+.field input:focus,.field select:focus{border-color:#888;}
+.field-inline{display:flex;gap:8px;}
+.btn-solid{background:#fff;color:#000;padding:12px 22px;border-radius:10px;font-size:13px;font-weight:600;transition:.2s;}
+.btn-solid:hover{background:var(--white-2);transform:translateY(-1px);}
+.btn-outline{border:1px solid var(--border);padding:12px 22px;border-radius:10px;font-size:13px;color:var(--white-2);transition:.2s;}
+.btn-outline:hover{border-color:#777;}
+.btn-ghost{font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;}
+.btn-ghost:hover{color:#fff;}
+
+.result-card{
+  background:linear-gradient(180deg,#151515,#0a0a0a);border:1px solid var(--border);border-radius:14px;
+  padding:20px 22px;margin-top:8px;
+}
+.result-card .rc-label{font-size:11px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.03em;margin-bottom:6px;}
+.result-card .rc-value{font-size:26px;font-weight:700;font-family:var(--font-mono);letter-spacing:-.01em;}
+.result-card .rc-formula{font-size:11.5px;color:#777;margin-top:8px;font-family:var(--font-mono);}
+.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px;}
+.error-msg{
+  background:rgba(255,255,255,.04);border:1px solid #444;border-radius:10px;padding:12px 16px;
+  font-size:12.5px;color:#ccc;margin-top:10px;font-family:var(--font-mono);
+}
+
+/* basic/scientific calculator keypad */
+.calc-display{
+  background:var(--gray-dark);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:16px;
+}
+.disp-history{font-size:12px;color:var(--muted);font-family:var(--font-mono);min-height:16px;text-align:right;word-break:break-all;}
+.disp-main{font-size:clamp(28px,5vw,42px);font-weight:600;font-family:var(--font-mono);text-align:right;margin-top:8px;word-break:break-all;min-height:50px;}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.keypad.sci{grid-template-columns:repeat(5,1fr);}
+.key{
+  padding:16px 8px;border-radius:10px;background:var(--gray-dark);border:1px solid var(--border);
+  font-size:15px;font-weight:500;font-family:var(--font-mono);transition:all .15s;
+}
+.key:hover{background:var(--gray-med);border-color:#555;}
+.key:active{transform:scale(.95);}
+.key.op{color:var(--white-2);background:#1a1a1a;}
+.key.accent{background:#fff;color:#000;font-weight:700;}
+.key.accent:hover{background:var(--white-2);}
+.key.wide{grid-column:span 2;}
+.mode-toggle{display:flex;gap:6px;margin-bottom:14px;}
+.history-list{margin-top:14px;border-top:1px solid var(--border);padding-top:10px;max-height:140px;overflow-y:auto;}
+.history-item{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid #1a1a1a;}
+.history-item span:last-child{color:#fff;}
+.hist-header{display:flex;justify-content:space-between;align-items:center;margin-top:16px;}
+.hist-header h4{font-size:11px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.04em;text-transform:uppercase;}
+
+/* matrix grid */
+.matrix-grid{display:inline-grid;gap:6px;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--gray-dark);}
+.matrix-grid input{width:56px;height:44px;text-align:center;background:#0a0a0a;border:1px solid var(--border);border-radius:6px;color:#fff;font-family:var(--font-mono);font-size:13px;}
+.matrix-pair{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;}
+.matrix-label{font-size:11px;color:var(--muted);font-family:var(--font-mono);margin-bottom:8px;}
+
+/* table */
+table.data-table{width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px;margin-top:12px;}
+table.data-table th,table.data-table td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;}
+table.data-table th{color:var(--muted);font-weight:500;text-align:right;}
+table.data-table td:first-child,table.data-table th:first-child{text-align:left;}
+
+.section-title{font-size:11px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.04em;text-transform:uppercase;margin:18px 0 10px;}
+.small-muted{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.5;}
+.percent-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:18px;}
+.mode-card{border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:12.5px;text-align:left;transition:.2s;color:var(--white-2);}
+.mode-card.active{background:#fff;color:#000;border-color:#fff;font-weight:600;}
+.mode-card:hover:not(.active){border-color:#666;}
+
+/* search modal */
+#search-modal{
+  position:absolute;inset:0;z-index:70;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;opacity:0;pointer-events:none;transition:opacity .25s;
+}
+#search-modal.open{opacity:1;pointer-events:auto;}
+.search-box{width:100%;max-width:520px;background:#0d0d0d;border:1px solid var(--border);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6);}
+.search-input-wrap{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border);}
+.search-input-wrap svg{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:1.6;flex-shrink:0;}
+#search-input{flex:1;background:none;border:none;font-size:15px;color:#fff;}
+.search-esc{font-family:var(--font-mono);font-size:10px;color:var(--muted);border:1px solid var(--border);padding:2px 6px;border-radius:4px;}
+.search-results{max-height:320px;overflow-y:auto;padding:8px;}
+.search-result{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:10px;font-size:13.5px;}
+.search-result:hover,.search-result.sel{background:var(--gray-dark);}
+.search-result span:last-child{font-family:var(--font-mono);font-size:10px;color:var(--muted);}
+
+/* settings */
+#settings-panel{
+  position:absolute;top:0;right:0;bottom:0;z-index:65;width:320px;max-width:88vw;background:#0a0a0a;
+  border-left:1px solid var(--border);transform:translateX(100%);transition:transform .4s var(--ease);
+  padding:26px;overflow-y:auto;
+}
+#settings-panel.open{transform:translateX(0);}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--border);}
+.settings-row div{font-size:13.5px;}
+.settings-row .set-desc{font-size:11px;color:var(--muted);margin-top:3px;}
+.switch{width:40px;height:22px;border-radius:100px;background:var(--gray-med);border:1px solid var(--border);position:relative;transition:.25s;flex-shrink:0;}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#888;transition:.25s;}
+.switch.on{background:#fff;}
+.switch.on::after{background:#000;transform:translateX(18px);}
+.seg{display:flex;gap:6px;margin-top:8px;}
+.seg button{flex:1;padding:8px 6px;border:1px solid var(--border);border-radius:8px;font-size:11px;color:var(--muted);}
+.seg button.active{background:#fff;color:#000;border-color:#fff;font-weight:600;}
+
+@media(max-width:640px){
+  .calc-panel{max-height:94vh;border-radius:16px;}
+  .calc-body{padding:16px;}
+  .calc-header{padding:16px;}
+  .keypad{gap:6px;}
+  .key{padding:14px 4px;font-size:13px;}
+  .hotspot-label{font-size:9.5px;padding:5px 9px;}
+  #settings-panel{width:100%;max-width:100%;}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001s !important;transition-duration:.001s !important;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- LANDING -->
+  <section id="landing">
+    <div class="landing-eyebrow"><span class="dot"></span> NINE CALCULATORS · ONE ENVIRONMENT</div>
+    <h1>CALC3D</h1>
+    <p class="landing-sub">Every calculation. One intelligent space.</p>
+    <p class="landing-desc">Explore a complete suite of professional calculators through an interactive 3D experience.</p>
+    <div class="landing-actions">
+      <button class="btn btn-primary" id="btn-explore">Explore Calculators</button>
+      <button class="btn btn-secondary" id="btn-viewall">View All Tools</button>
+    </div>
+    <div class="landing-privacy">Your calculations are processed locally whenever possible.</div>
+  </section>
+
+  <!-- LOADING -->
+  <section id="loading" class="hidden">
+    <div class="load-mark">CALC3D</div>
+    <div class="load-status" id="load-status">Initializing calculation environment...</div>
+    <div class="load-bar"><div class="load-bar-fill" id="load-bar-fill"></div></div>
+  </section>
+
+  <!-- 3D STAGE -->
+  <section id="stage" class="hidden">
+    <canvas id="three-canvas"></canvas>
+    <div id="hotspot-layer"></div>
+    <div id="stage-hud">
+      <div class="hud-mark"><span class="sq"></span>CALC3D</div>
+      <div class="hud-right">
+        <button class="icon-btn" id="btn-search" aria-label="Search calculators" title="Search (Ctrl+K)">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+        </button>
+        <button class="icon-btn" id="btn-settings" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 008.6 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 010-4h.09A1.65 1.65 0 003.6 8.6a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8c.36.24.86.4 1.51 1H22a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"></path></svg>
+        </button>
+      </div>
+    </div>
+    <div id="stage-caption">Drag to orbit · Scroll to zoom · Click a hotspot to open a calculator</div>
+  </section>
+
+  <!-- 2D FALLBACK -->
+  <section id="fallback" class="hidden">
+    <div id="stage-hud">
+      <div class="hud-mark"><span class="sq"></span>CALC3D</div>
+      <div class="hud-right">
+        <button class="icon-btn" id="btn-search-fb" aria-label="Search calculators"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
+        <button class="icon-btn" id="btn-settings-fb" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 00.33 1.82"></path></svg></button>
+      </div>
+    </div>
+    <div class="fallback-notice" id="fallback-notice">Showing the optimized 2D dashboard. All nine calculators are fully available below.</div>
+    <div class="fallback-grid" id="fallback-grid"></div>
+  </section>
+
+  <!-- CALCULATOR OVERLAY -->
+  <div id="calc-overlay">
+    <div class="calc-panel">
+      <div class="calc-header">
+        <div class="calc-header-left">
+          <h2 id="calc-title">Basic Calculator</h2>
+          <p id="calc-subtitle">Professional calculation tools</p>
+        </div>
+        <div class="calc-header-right">
+          <button class="icon-btn" id="btn-calc-search" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
+          <button class="icon-btn" id="btn-calc-back" title="Back to 3D"><svg viewBox="0 0 24 24"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg></button>
+          <button class="icon-btn" id="btn-calc-close" title="Close" aria-label="Close calculator"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        </div>
+      </div>
+      <div class="calc-nav" id="calc-nav"></div>
+      <div class="calc-body" id="calc-body"></div>
+    </div>
+  </div>
+
+  <!-- SEARCH -->
+  <div id="search-modal">
+    <div class="search-box">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+        <input id="search-input" placeholder="Search calculators…" autocomplete="off">
+        <span class="search-esc">ESC</span>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="settings-panel">
+    <h3 style="font-size:15px;font-weight:700;margin-bottom:6px;">Settings</h3>
+    <p class="small-muted" style="margin-bottom:8px;">Your calculations are processed locally whenever possible.</p>
+    <div class="settings-row">
+      <div>Reduced motion<div class="set-desc">Minimize 3D animation</div></div>
+      <button class="switch" id="toggle-reduced" data-key="reducedMotion"></button>
+    </div>
+    <div class="settings-row">
+      <div>Sound effects<div class="set-desc">Subtle interface sounds</div></div>
+      <button class="switch" id="toggle-sound" data-key="sound"></button>
+    </div>
+    <div class="settings-row" style="flex-direction:column;align-items:stretch;">
+      <div>3D quality<div class="set-desc">Auto adapts to your device</div></div>
+      <div class="seg" id="seg-quality">
+        <button data-q="auto">Auto</button><button data-q="high">High</button><button data-q="medium">Medium</button><button data-q="low">Low</button>
+      </div>
+    </div>
+    <div class="settings-row" style="flex-direction:column;align-items:stretch;">
+      <div>Keyboard shortcuts<div class="set-desc">Ctrl/Cmd+K search · Esc close</div></div>
+    </div>
+    <div class="settings-row" style="border-bottom:none;">
+      <div>Clear all history<div class="set-desc">Removes saved calculations from this device</div></div>
+      <button class="btn-outline" id="btn-clear-history" style="padding:8px 14px;font-size:11.5px;">Clear</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================= STATE ============================= */
+const CALCS = [
+  {id:'basic', name:'Basic Calculator', short:'Basic', kw:'basic arithmetic add subtract multiply divide'},
+  {id:'scientific', name:'Scientific Calculator', short:'Scientific', kw:'scientific trig sin cos tan log ln power root'},
+  {id:'financial', name:'Financial Calculator', short:'Financial', kw:'financial loan investment compound interest npv irr cash flow'},
+  {id:'programming', name:'Programming Calculator', short:'Programming', kw:'programming binary hex octal decimal bitwise and or xor'},
+  {id:'date', name:'Date Calculator', short:'Date', kw:'date time difference add subtract days weeks'},
+  {id:'fraction', name:'Fraction Calculator', short:'Fraction', kw:'fraction mixed numbers simplify'},
+  {id:'percentage', name:'Percentage Calculator', short:'Percentage', kw:'percentage percent increase decrease difference'},
+  {id:'matrix', name:'Matrix Calculator', short:'Matrix', kw:'matrix determinant inverse transpose'},
+  {id:'statistics', name:'Statistics Calculator', short:'Statistics', kw:'statistics mean median mode variance standard deviation'}
+];
+
+const state = {
+  settings:{ reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches, sound:false, quality:'auto' },
+  history:{}, // per-calculator arrays, in-memory only
+  currentCalc:null,
+  webglOK:true
+};
+CALCS.forEach(c=>state.history[c.id]=[]);
+
+function prefersReduced(){ return state.settings.reducedMotion; }
+
+/* ============================= UTIL ============================= */
+function el(tag, attrs, children){
+  const e = document.createElement(tag);
+  if(attrs) for(const k in attrs){
+    if(k==='class') e.className = attrs[k];
+    else if(k==='html') e.innerHTML = attrs[k];
+    else if(k.startsWith('on') && typeof attrs[k]==='function') e.addEventListener(k.slice(2), attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  }
+  (children||[]).forEach(c=>{ if(c!=null) e.appendChild(typeof c==='string'?document.createTextNode(c):c); });
+  return e;
+}
+function fmt(n, d){
+  if(n===null||n===undefined||!isFinite(n)) return '—';
+  d = d===undefined?6:d;
+  let s = Number(n.toFixed(d));
+  return s.toLocaleString('en-US',{maximumFractionDigits:d});
+}
+function fmtMoney(n){
+  if(!isFinite(n)) return '—';
+  return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ [a,b]=[b,a%b]; } return a||1; }
+
+/* ============================= EXPRESSION ENGINE ============================= */
+function tokenize(str){
+  const tokens=[];
+  let i=0;
+  str = str.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/π/g,'pi');
+  const funcs = ['asin','acos','atan','sin','cos','tan','log','ln','sqrt','cbrt','abs','exp'];
+  while(i<str.length){
+    const c = str[i];
+    if(/\s/.test(c)){ i++; continue; }
+    if(/[0-9.]/.test(c)){
+      let j=i; let s='';
+      while(j<str.length && /[0-9.]/.test(str[j])){ s+=str[j]; j++; }
+      if((s.match(/\./g)||[]).length>1) throw new Error('Invalid number');
+      tokens.push({type:'num', value:parseFloat(s)});
+      i=j; continue;
+    }
+    if(/[a-zA-Z]/.test(c)){
+      let j=i; let s='';
+      while(j<str.length && /[a-zA-Z]/.test(str[j])){ s+=str[j]; j++; }
+      const low = s.toLowerCase();
+      if(low==='pi'||low==='e'){ tokens.push({type:'const', value:low}); }
+      else if(funcs.includes(low)){ tokens.push({type:'func', value:low}); }
+      else throw new Error('Unknown token: '+s);
+      i=j; continue;
+    }
+    if('+-*/%^()!,'.includes(c)){ tokens.push({type:'op', value:c}); i++; continue; }
+    throw new Error('Unexpected character: '+c);
+  }
+  return tokens;
+}
+function factorial(n){
+  if(n<0 || Math.abs(n-Math.round(n))>1e-9) throw new Error('Factorial requires a non-negative integer');
+  n=Math.round(n);
+  if(n>170) return Infinity;
+  let r=1; for(let k=2;k<=n;k++) r*=k;
+  return r;
+}
+function applyFunc(name, arg, mode){
+  const toRad = v => mode==='deg' ? v*Math.PI/180 : v;
+  const fromRad = v => mode==='deg' ? v*180/Math.PI : v;
+  switch(name){
+    case 'sin': return Math.sin(toRad(arg));
+    case 'cos': return Math.cos(toRad(arg));
+    case 'tan': return Math.tan(toRad(arg));
+    case 'asin': if(arg<-1||arg>1) throw new Error('asin domain is [-1,1]'); return fromRad(Math.asin(arg));
+    case 'acos': if(arg<-1||arg>1) throw new Error('acos domain is [-1,1]'); return fromRad(Math.acos(arg));
+    case 'atan': return fromRad(Math.atan(arg));
+    case 'log': if(arg<=0) throw new Error('log domain is > 0'); return Math.log10(arg);
+    case 'ln': if(arg<=0) throw new Error('ln domain is > 0'); return Math.log(arg);
+    case 'sqrt': if(arg<0) throw new Error('Cannot take sqrt of a negative number'); return Math.sqrt(arg);
+    case 'cbrt': return Math.cbrt(arg);
+    case 'abs': return Math.abs(arg);
+    case 'exp': return Math.exp(arg);
+  }
+  throw new Error('Unknown function');
+}
+function evaluateExpression(expr, angleMode){
+  try{
+    if(!expr || !expr.trim()) throw new Error('Enter an expression');
+    const tokens = tokenize(expr);
+    let pos=0;
+    const peek=()=>tokens[pos];
+    const next=()=>tokens[pos++];
+    function parseExpr(){ return parseAdd(); }
+    function parseAdd(){
+      let node=parseMul();
+      while(peek() && peek().type==='op' && (peek().value==='+'||peek().value==='-')){
+        const op=next().value; const rhs=parseMul();
+        node = op==='+' ? node+rhs : node-rhs;
+      }
+      return node;
+    }
+    function parseMul(){
+      let node=parsePow();
+      while(peek() && peek().type==='op' && (peek().value==='*'||peek().value==='/'||peek().value==='%')){
+        const op=next().value; const rhs=parsePow();
+        if(op==='*') node*=rhs;
+        else if(op==='/'){ if(rhs===0) throw new Error('DIV0'); node/=rhs; }
+        else { if(rhs===0) throw new Error('DIV0'); node%=rhs; }
+      }
+      return node;
+    }
+    function parsePow(){
+      let node=parseUnary();
+      if(peek() && peek().type==='op' && peek().value==='^'){
+        next(); const rhs=parsePow();
+        node=Math.pow(node,rhs);
+      }
+      return node;
+    }
+    function parseUnary(){
+      if(peek() && peek().type==='op' && peek().value==='-'){ next(); return -parseUnary(); }
+      if(peek() && peek().type==='op' && peek().value==='+'){ next(); return parseUnary(); }
+      return parsePostfix();
+    }
+    function parsePostfix(){
+      let node=parsePrimary();
+      while(peek() && peek().type==='op' && peek().value==='!'){ next(); node=factorial(node); }
+      return node;
+    }
+    function parsePrimary(){
+      const t=peek();
+      if(!t) throw new Error('Unexpected end of expression');
+      if(t.type==='num'){ next(); return t.value; }
+      if(t.type==='const'){ next(); return t.value==='pi'?Math.PI:Math.E; }
+      if(t.type==='func'){
+        next();
+        if(!peek()||peek().value!=='(') throw new Error('Expected ( after '+t.value);
+        next();
+        const arg=parseExpr();
+        if(!peek()||peek().value!==')') throw new Error('Expected )');
+        next();
+        return applyFunc(t.value, arg, angleMode);
+      }
+      if(t.type==='op' && t.value==='('){
+        next();
+        const node=parseExpr();
+        if(!peek()||peek().value!==')') throw new Error('Missing closing parenthesis');
+        next();
+        return node;
+      }
+      throw new Error('Unexpected token');
+    }
+    const result=parseExpr();
+    if(pos<tokens.length) throw new Error('Invalid calculation');
+    if(!isFinite(result)) throw new Error(result===Infinity||result===-Infinity?'Result is infinite':'Invalid calculation');
+    return {value:result};
+  }catch(e){
+    return {error: e.message==='DIV0' ? 'Cannot divide by zero' : (e.message || 'Invalid calculation')};
+  }
+}
+
+/* ============================= CALCULATOR RENDERERS ============================= */
+const Renderers = {};
+
+/* ---- BASIC ---- */
+Renderers.basic = function(root){
+  let expr='';
+  const wrap = el('div',{});
+  const disp = el('div',{class:'calc-display'});
+  const dh = el('div',{class:'disp-history'},['']);
+  const dm = el('div',{class:'disp-main'},['0']);
+  disp.append(dh,dm);
+  const keys = [
+    ['C','key op'],['(','key op'],[')','key op'],['⌫','key op'],
+    ['7','key'],['8','key'],['9','key'],['÷','key op'],
+    ['4','key'],['5','key'],['6','key'],['×','key op'],
+    ['1','key'],['2','key'],['3','key'],['−','key op'],
+    ['%','key op'],['0','key'],['.','key'],['+','key op'],
+    ['+/-','key op wide'],['=','key accent wide']
+  ];
+  const pad = el('div',{class:'keypad'});
+  keys.forEach(([label,cls])=>{
+    pad.appendChild(el('button',{class:cls, onclick:()=>press(label)},[label]));
+  });
+  const histWrap = el('div',{class:'history-list', id:'basic-hist'});
+  const histHeader = el('div',{class:'hist-header'},[
+    el('h4',{},['History']),
+    el('button',{class:'btn-ghost', onclick:()=>{ state.history.basic=[]; renderHist(); }},['Clear history'])
+  ]);
+  function renderHist(){
+    histWrap.innerHTML='';
+    state.history.basic.slice().reverse().forEach(h=>{
+      histWrap.appendChild(el('div',{class:'history-item'},[el('span',{},[h.expr+' =']), el('span',{},[fmt(h.result)])]));
+    });
+  }
+  function updateDisplay(){ dm.textContent = expr===''?'0':expr; }
+  function press(k){
+    if(k==='C'){ expr=''; dh.textContent=''; updateDisplay(); return; }
+    if(k==='⌫'){ expr=expr.slice(0,-1); updateDisplay(); return; }
+    if(k==='+/-'){
+      const m = expr.match(/(-?\d+\.?\d*)$/);
+      if(m){ const num=m[1]; expr = expr.slice(0, m.index) + (num.startsWith('-')?num.slice(1):'-'+num); }
+      updateDisplay(); return;
+    }
+    if(k==='='){
+      const r = evaluateExpression(expr.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/%/g,'/100*'), 'deg');
+      if(r.error){ dh.textContent = expr; dm.textContent = 'Invalid calculation'; }
+      else{
+        dh.textContent = expr+' =';
+        dm.textContent = fmt(r.value);
+        state.history.basic.push({expr, result:r.value});
+        renderHist();
+        expr = String(r.value);
+      }
+      return;
+    }
+    let map={'×':'×','÷':'÷','−':'−'};
+    expr += k;
+    updateDisplay();
+  }
+  root._keyHandler = (e)=>{
+    if(/[0-9]/.test(e.key)){ press(e.key); }
+    else if(e.key==='+'||e.key==='-'){ press(e.key==='+'?'+':'−'); }
+    else if(e.key==='*'){ press('×'); }
+    else if(e.key==='/'){ e.preventDefault(); press('÷'); }
+    else if(e.key==='.'){ press('.'); }
+    else if(e.key==='('||e.key===')'){ press(e.key); }
+    else if(e.key==='Enter'||e.key==='='){ press('='); }
+    else if(e.key==='Backspace'){ press('⌫'); }
+    else if(e.key==='Escape'){ press('C'); }
+  };
+  const btnRow = el('div',{style:'display:flex;justify-content:flex-end;margin-top:10px;'},[
+    el('button',{class:'btn-ghost', onclick:()=>{ navigator.clipboard && navigator.clipboard.writeText(dm.textContent).catch(()=>{}); }},['Copy result'])
+  ]);
+  renderHist();
+  wrap.append(disp, pad, btnRow, histHeader, histWrap);
+  root.appendChild(wrap);
+};
+
+/* ---- SCIENTIFIC ---- */
+Renderers.scientific = function(root){
+  let expr=''; let angleMode='deg';
+  const wrap=el('div',{});
+  const modeToggle = el('div',{class:'mode-toggle'},[
+    el('button',{class:'tab-btn active', id:'deg-btn', onclick:()=>setMode('deg')},['DEG']),
+    el('button',{class:'tab-btn', id:'rad-btn', onclick:()=>setMode('rad')},['RAD'])
+  ]);
+  const disp = el('div',{class:'calc-display'});
+  const dh = el('div',{class:'disp-history'},['']);
+  const dm = el('div',{class:'disp-main'},['0']);
+  disp.append(dh,dm);
+  function setMode(m){
+    angleMode=m;
+    modeToggle.querySelector('#deg-btn').classList.toggle('active', m==='deg');
+    modeToggle.querySelector('#rad-btn').classList.toggle('active', m==='rad');
+  }
+  const rows = [
+    ['sin(','cos(','tan(','π','C'],
+    ['asin(','acos(','atan(','e','⌫'],
+    ['log(','ln(','sqrt(','cbrt(','^'],
+    ['(',')','!','1/(','%'],
+    ['7','8','9','÷','abs('],
+    ['4','5','6','×','exp('],
+    ['1','2','3','−','+/-'],
+    ['0','.','=','+','']
+  ];
+  const pad = el('div',{class:'keypad sci'});
+  rows.forEach(r=>r.forEach(label=>{
+    if(label===''){ pad.appendChild(el('div',{})); return; }
+    let cls='key';
+    if(['÷','×','−','+','^','%'].includes(label)) cls='key op';
+    if(label==='=') cls='key accent';
+    pad.appendChild(el('button',{class:cls, onclick:()=>press(label)},[label==='1/(' ? '1/x' : label.replace('(','').length<=4 && label.endsWith('(') ? label.slice(0,-1) : label]));
+  }));
+  function updateDisplay(){ dm.textContent = expr===''?'0':expr; }
+  function press(raw){
+    let k=raw;
+    if(k==='C'){ expr=''; dh.textContent=''; updateDisplay(); return; }
+    if(k==='⌫'){ expr=expr.slice(0,-1); updateDisplay(); return; }
+    if(k==='+/-'){
+      const m = expr.match(/(-?\d+\.?\d*)$/);
+      if(m){ const num=m[1]; expr = expr.slice(0, m.index) + (num.startsWith('-')?num.slice(1):'-'+num); }
+      updateDisplay(); return;
+    }
+    if(k==='='){
+      const r = evaluateExpression(expr, angleMode);
+      if(r.error){ dh.textContent=expr; dm.textContent='Invalid calculation'; }
+      else{
+        dh.textContent = expr+' =';
+        dm.textContent = fmt(r.value,8);
+        state.history.scientific.push({expr, result:r.value});
+        renderHist();
+        expr=String(r.value);
+      }
+      return;
+    }
+    if(k==='1/('){ expr += '1/('; updateDisplay(); return; }
+    // map back the display-shortened labels to functions
+    const fnMap={sin:'sin(',cos:'cos(',tan:'tan(',asin:'asin(',acos:'acos(',atan:'atan(',log:'log(',ln:'ln(',sqrt:'sqrt(',cbrt:'cbrt(',abs:'abs(',exp:'exp('};
+    if(fnMap[k]) k=fnMap[k];
+    expr += k;
+    updateDisplay();
+  }
+  const histWrap = el('div',{class:'history-list'});
+  const histHeader = el('div',{class:'hist-header'},[
+    el('h4',{},['History']),
+    el('button',{class:'btn-ghost', onclick:()=>{ state.history.scientific=[]; renderHist(); }},['Clear history'])
+  ]);
+  function renderHist(){
+    histWrap.innerHTML='';
+    state.history.scientific.slice().reverse().forEach(h=>{
+      histWrap.appendChild(el('div',{class:'history-item'},[el('span',{},[h.expr+' =']), el('span',{},[fmt(h.result,8)])]));
+    });
+  }
+  root._keyHandler = (e)=>{
+    if(/[0-9.]/.test(e.key)) press(e.key);
+    else if(e.key==='+') press('+');
+    else if(e.key==='-') press('−');
+    else if(e.key==='*') press('×');
+    else if(e.key==='/'){ e.preventDefault(); press('÷'); }
+    else if(e.key==='('||e.key===')') press(e.key);
+    else if(e.key==='Enter'||e.key==='=') press('=');
+    else if(e.key==='Backspace') press('⌫');
+    else if(e.key==='Escape') press('C');
+  };
+  renderHist();
+  wrap.append(modeToggle, disp, pad, histHeader, histWrap);
+  root.appendChild(wrap);
+};
+
+/* ---- FINANCIAL ---- */
+Renderers.financial = function(root){
+  let tab='loan';
+  const wrap=el('div',{});
+  const tabs = el('div',{class:'tabs'});
+  const body = el('div',{});
+  const tabDefs=[['loan','Loan'],['compound','Compound Interest'],['investment','Investment'],['cashflow','Cash Flow (NPV/IRR)']];
+  tabDefs.forEach(([id,label])=>{
+    tabs.appendChild(el('button',{class:'tab-btn'+(id===tab?' active':''), onclick:()=>{ tab=id; renderTabs(); renderBody(); }},[label]));
+  });
+  function renderTabs(){ [...tabs.children].forEach((b,i)=>b.classList.toggle('active', tabDefs[i][0]===tab)); }
+
+  function renderBody(){
+    body.innerHTML='';
+    if(tab==='loan') body.appendChild(loanUI());
+    if(tab==='compound') body.appendChild(compoundUI());
+    if(tab==='investment') body.appendChild(investmentUI());
+    if(tab==='cashflow') body.appendChild(cashflowUI());
+  }
+
+  function loanUI(){
+    const c = el('div',{});
+    const amount = numField('Loan amount','25000');
+    const rate = numField('Annual interest rate (%)','6.5');
+    const term = numField('Loan term (years)','5');
+    const freq = selectField('Payment frequency',[['12','Monthly'],['52','Weekly'],['26','Bi-weekly'],['4','Quarterly']]);
+    const row = el('div',{class:'field-row'},[amount.field, rate.field, term.field, freq.field]);
+    const out = el('div',{});
+    function calc(){
+      const P = parseFloat(amount.input.value), annR = parseFloat(rate.input.value), years = parseFloat(term.input.value), n = parseInt(freq.input.value,10);
+      out.innerHTML='';
+      if(!isFinite(P)||!isFinite(annR)||!isFinite(years)||P<=0||years<=0){ out.appendChild(el('div',{class:'error-msg'},['Enter a valid loan amount and term.'])); return; }
+      const periods = Math.round(years*n);
+      const r = (annR/100)/n;
+      let payment;
+      if(r===0) payment = P/periods; else payment = P*r*Math.pow(1+r,periods)/(Math.pow(1+r,periods)-1);
+      if(!isFinite(payment)){ out.appendChild(el('div',{class:'error-msg'},['Invalid calculation. Check your inputs.'])); return; }
+      const total = payment*periods;
+      const interest = total-P;
+      out.appendChild(resultCard('Payment per period', fmtMoney(payment), `P·r(1+r)^n / ((1+r)^n − 1), n=${periods} periods`));
+      out.appendChild(el('div',{class:'result-grid'},[
+        miniCard('Total repayment', fmtMoney(total)), miniCard('Total interest', fmtMoney(interest)), miniCard('Number of payments', periods)
+      ]));
+      // amortization (first 12 rows)
+      out.appendChild(el('div',{class:'section-title'},['Amortization schedule (first 12 periods)']));
+      const table = el('table',{class:'data-table'});
+      table.appendChild(el('tr',{},[el('th',{},['#']),el('th',{},['Payment']),el('th',{},['Principal']),el('th',{},['Interest']),el('th',{},['Balance'])]));
+      let bal=P;
+      for(let i=1;i<=Math.min(12,periods);i++){
+        const interestPortion = bal*r;
+        const principalPortion = payment-interestPortion;
+        bal -= principalPortion;
+        table.appendChild(el('tr',{},[el('td',{},[String(i)]),el('td',{},[fmtMoney(payment)]),el('td',{},[fmtMoney(principalPortion)]),el('td',{},[fmtMoney(interestPortion)]),el('td',{},[fmtMoney(Math.max(bal,0))])]));
+      }
+      out.appendChild(table);
+    }
+    [amount.input,rate.input,term.input,freq.input].forEach(i=>i.addEventListener('input',calc));
+    c.append(row,out); calc();
+    return c;
+  }
+
+  function compoundUI(){
+    const c=el('div',{});
+    const principal = numField('Principal','10000');
+    const rate = numField('Annual interest rate (%)','5');
+    const freq = selectField('Compounding frequency',[['1','Annually'],['2','Semi-annually'],['4','Quarterly'],['12','Monthly'],['365','Daily']]);
+    const years = numField('Time (years)','10');
+    const contrib = numField('Additional monthly contribution','0');
+    const row = el('div',{class:'field-row'},[principal.field, rate.field, freq.field, years.field, contrib.field]);
+    const out = el('div',{});
+    function calc(){
+      out.innerHTML='';
+      const P=parseFloat(principal.input.value), annR=parseFloat(rate.input.value), n=parseInt(freq.input.value,10), t=parseFloat(years.input.value), pmt=parseFloat(contrib.input.value)||0;
+      if(!isFinite(P)||!isFinite(annR)||!isFinite(t)||t<=0||P<0){ out.appendChild(el('div',{class:'error-msg'},['Enter valid principal and time values.'])); return; }
+      const r=annR/100;
+      const fvPrincipal = P*Math.pow(1+r/n, n*t);
+      // monthly contributions compounded at same nominal rate, using monthly periods
+      let fvContrib = 0, totalContrib = 0;
+      const months = Math.round(t*12);
+      const rMonthly = r/12;
+      if(pmt>0){
+        fvContrib = rMonthly===0 ? pmt*months : pmt*((Math.pow(1+rMonthly,months)-1)/rMonthly);
+        totalContrib = pmt*months;
+      }
+      const fv = fvPrincipal+fvContrib;
+      const totalIn = P+totalContrib;
+      const gain = fv-totalIn;
+      if(!isFinite(fv)){ out.appendChild(el('div',{class:'error-msg'},['Invalid calculation. Check your inputs.'])); return; }
+      out.appendChild(resultCard('Future value', fmtMoney(fv), 'FV = P(1+r/n)^(nt) + contributions'));
+      out.appendChild(el('div',{class:'result-grid'},[
+        miniCard('Total contributions', fmtMoney(totalIn)), miniCard('Interest earned', fmtMoney(gain))
+      ]));
+    }
+    [principal.input,rate.input,freq.input,years.input,contrib.input].forEach(i=>i.addEventListener('input',calc));
+    c.append(row,out); calc();
+    return c;
+  }
+
+  function investmentUI(){
+    const c=el('div',{});
+    const init = numField('Initial investment','5000');
+    const monthly = numField('Monthly contribution','200');
+    const ret = numField('Expected annual return (%)','7');
+    const years = numField('Investment period (years)','20');
+    const row = el('div',{class:'field-row'},[init.field, monthly.field, ret.field, years.field]);
+    const out = el('div',{});
+    function calc(){
+      out.innerHTML='';
+      const P=parseFloat(init.input.value)||0, pmt=parseFloat(monthly.input.value)||0, annR=parseFloat(ret.input.value), t=parseFloat(years.input.value);
+      if(!isFinite(annR)||!isFinite(t)||t<=0){ out.appendChild(el('div',{class:'error-msg'},['Enter a valid return rate and period.'])); return; }
+      const rMonthly=(annR/100)/12;
+      const months=Math.round(t*12);
+      const fvPrincipal = P*Math.pow(1+rMonthly, months);
+      const fvContrib = rMonthly===0 ? pmt*months : pmt*((Math.pow(1+rMonthly,months)-1)/rMonthly);
+      const fv = fvPrincipal+fvContrib;
+      const totalContrib = P+pmt*months;
+      const gain = fv-totalContrib;
+      if(!isFinite(fv)){ out.appendChild(el('div',{class:'error-msg'},['Invalid calculation. Check your inputs.'])); return; }
+      out.appendChild(resultCard('Future value', fmtMoney(fv), 'Initial + monthly contributions compounded monthly'));
+      out.appendChild(el('div',{class:'result-grid'},[
+        miniCard('Total contributed', fmtMoney(totalContrib)), miniCard('Estimated gains', fmtMoney(gain))
+      ]));
+    }
+    [init.input,monthly.input,ret.input,years.input].forEach(i=>i.addEventListener('input',calc));
+    c.append(row,out); calc();
+    return c;
+  }
+
+  function cashflowUI(){
+    const c=el('div',{});
+    const init = numField('Initial investment (outflow)','10000');
+    const discount = numField('Discount rate (%)','8');
+    const flowsField = el('div',{class:'field'},[
+      el('label',{},['Future cash flows (comma-separated, per period)']),
+      el('input',{id:'flows-input', value:'3000, 4200, 5000, 4800, 3600'})
+    ]);
+    const row = el('div',{class:'field-row'},[init.field, discount.field]);
+    const out = el('div',{});
+    function calc(){
+      out.innerHTML='';
+      const P0=parseFloat(init.input.value), r=parseFloat(discount.input.value)/100;
+      const flowsRaw = flowsField.querySelector('#flows-input').value;
+      const flows = flowsRaw.split(',').map(s=>parseFloat(s.trim())).filter(v=>!isNaN(v));
+      if(!isFinite(P0)||!isFinite(r)||flows.length===0){ out.appendChild(el('div',{class:'error-msg'},['Enter a valid initial investment and at least one cash flow.'])); return; }
+      let npv=-P0;
+      flows.forEach((cf,i)=>{ npv += cf/Math.pow(1+r, i+1); });
+      out.appendChild(resultCard('Net present value (NPV)', fmtMoney(npv), 'NPV = −C₀ + Σ CFₜ / (1+r)ᵗ'));
+      // IRR via bisection
+      function npvAt(rate){
+        let v=-P0; flows.forEach((cf,i)=>{ v += cf/Math.pow(1+rate,i+1); }); return v;
+      }
+      let irr=null;
+      let lo=-0.99, hi=10, flo=npvAt(lo), fhi=npvAt(hi);
+      if(flo*fhi<0){
+        for(let iter=0; iter<200; iter++){
+          const mid=(lo+hi)/2, fm=npvAt(mid);
+          if(Math.abs(fm)<1e-6){ irr=mid; break; }
+          if(flo*fm<0){ hi=mid; fhi=fm; } else { lo=mid; flo=fm; }
+        }
+        if(irr===null) irr=(lo+hi)/2;
+      }
+      out.appendChild(el('div',{class:'result-grid'},[
+        miniCard('Internal rate of return (IRR)', irr!==null? (irr*100).toFixed(2)+'%' : 'No sign change found'),
+        miniCard('Cash flow periods', flows.length)
+      ]));
+    }
+    [init.input,discount.input].forEach(i=>i.addEventListener('input',calc));
+    flowsField.querySelector('#flows-input').addEventListener('input',calc);
+    c.append(row,flowsField,out); calc();
+    return c;
+  }
+
+  renderBody();
+  wrap.append(tabs, body);
+  root.appendChild(wrap);
+};
+
+function numField(label, placeholder){
+  const input = el('input',{type:'text', inputmode:'decimal', placeholder:placeholder||'', value: placeholder&&/^[\d.]+$/.test(placeholder)?placeholder:''});
+  const field = el('div',{class:'field'},[el('label',{},[label]), input]);
+  return {field, input};
+}
+function selectField(label, options){
+  const input = el('select',{});
+  options.forEach(([v,l])=>input.appendChild(el('option',{value:v},[l])));
+  const field = el('div',{class:'field'},[el('label',{},[label]), input]);
+  return {field, input};
+}
+function resultCard(label, value, formula){
+  return el('div',{class:'result-card'},[
+    el('div',{class:'rc-label'},[label]),
+    el('div',{class:'rc-value'},[value]),
+    formula ? el('div',{class:'rc-formula'},[formula]) : null
+  ]);
+}
+function miniCard(label, value){
+  return el('div',{class:'result-card'},[el('div',{class:'rc-label'},[label]), el('div',{class:'rc-value',style:'font-size:18px;'},[String(value)])]);
+}
+
+/* ---- PROGRAMMING ---- */
+Renderers.programming = function(root){
+  const wrap=el('div',{});
+  const decField = numField('Decimal','255'); decField.input.value='255';
+  const binField = numField('Binary','');
+  const hexField = numField('Hexadecimal','');
+  const octField = numField('Octal','');
+  const row = el('div',{class:'field-row'},[decField.field, binField.field, hexField.field, octField.field]);
+  const err = el('div',{class:'error-msg hidden'});
+  let updating=false;
+  function safeParse(str, base){
+    if(str.trim()==='') return null;
+    const n = parseInt(str.trim(), base);
+    if(isNaN(n)) return undefined;
+    return n;
+  }
+  function sync(from, value){
+    if(updating) return;
+    updating=true;
+    err.classList.add('hidden');
+    let n;
+    if(from==='dec') n = safeParse(value,10);
+    if(from==='bin') n = /^[01]*$/.test(value) ? safeParse(value,2) : undefined;
+    if(from==='hex') n = /^[0-9a-fA-F]*$/.test(value) ? safeParse(value,16) : undefined;
+    if(from==='oct') n = /^[0-7]*$/.test(value) ? safeParse(value,8) : undefined;
+    if(n===undefined || (n!==null && (!isFinite(n) || n<0 || n>4294967295))){
+      err.textContent='Invalid number for this base.'; err.classList.remove('hidden');
+      updating=false; return;
+    }
+    n = n||0;
+    if(from!=='dec') decField.input.value=String(n);
+    if(from!=='bin') binField.input.value=(n>>>0).toString(2);
+    if(from!=='hex') hexField.input.value=(n>>>0).toString(16).toUpperCase();
+    if(from!=='oct') octField.input.value=(n>>>0).toString(8);
+    updating=false;
+  }
+  decField.input.addEventListener('input', e=>sync('dec', e.target.value));
+  binField.input.addEventListener('input', e=>sync('bin', e.target.value));
+  hexField.input.addEventListener('input', e=>sync('hex', e.target.value));
+  octField.input.addEventListener('input', e=>sync('oct', e.target.value));
+  sync('dec','255');
+
+  wrap.appendChild(el('div',{class:'section-title'},['Number system conversion']));
+  wrap.append(row, err);
+
+  wrap.appendChild(el('div',{class:'section-title'},['Bitwise operations']));
+  const opA = numField('Value A (decimal)','12'); opA.input.value='12';
+  const opB = numField('Value B (decimal)','10'); opB.input.value='10';
+  const opRow = el('div',{class:'field-row'},[opA.field, opB.field]);
+  const opButtons = el('div',{class:'tabs'});
+  const bitOut = el('div',{});
+  const ops = ['AND','OR','XOR','NOT A','A << B','A >> B'];
+  function runOp(op){
+    const a = parseInt(opA.input.value,10), b = parseInt(opB.input.value,10);
+    bitOut.innerHTML='';
+    if(isNaN(a) || (op!=='NOT A' && isNaN(b))){ bitOut.appendChild(el('div',{class:'error-msg'},['Enter valid integer values for A and B.'])); return; }
+    let r;
+    switch(op){
+      case 'AND': r=(a&b)>>>0; break;
+      case 'OR': r=(a|b)>>>0; break;
+      case 'XOR': r=(a^b)>>>0; break;
+      case 'NOT A': r=(~a)>>>0; break;
+      case 'A << B': r=(a<<b)>>>0; break;
+      case 'A >> B': r=(a>>b)>>>0; break;
+    }
+    bitOut.appendChild(el('div',{class:'result-grid'},[
+      miniCard('Decimal', r), miniCard('Binary', r.toString(2)), miniCard('Hex', r.toString(16).toUpperCase()), miniCard('Octal', r.toString(8))
+    ]));
+  }
+  ops.forEach(op=>opButtons.appendChild(el('button',{class:'tab-btn', onclick:()=>{ [...opButtons.children].forEach(b=>b.classList.remove('active')); event.target.classList.add('active'); runOp(op); }},[op])));
+  wrap.append(opRow, opButtons, bitOut);
+  [opA.input,opB.input].forEach(i=>i.addEventListener('input',()=>{
+    const active = opButtons.querySelector('.active');
+    if(active) runOp(active.textContent);
+  }));
+  root.appendChild(wrap);
+};
+
+/* ---- DATE ---- */
+Renderers.date = function(root){
+  const wrap=el('div',{});
+  const tabs = el('div',{class:'tabs'});
+  const body = el('div',{});
+  let tab='diff';
+  [['diff','Date Difference'],['addsub','Add / Subtract Time']].forEach(([id,label])=>{
+    tabs.appendChild(el('button',{class:'tab-btn'+(id===tab?' active':''), onclick:()=>{ tab=id; [...tabs.children].forEach(b=>b.classList.remove('active')); event.target.classList.add('active'); renderBody(); }},[label]));
+  });
+  function renderBody(){
+    body.innerHTML='';
+    body.appendChild(tab==='diff'?diffUI():addSubUI());
+  }
+  function diffUI(){
+    const c=el('div',{});
+    const start=el('input',{type:'date'}); const end=el('input',{type:'date'});
+    const today=new Date().toISOString().slice(0,10);
+    start.value=today; end.value=today;
+    const row=el('div',{class:'field-row'},[
+      el('div',{class:'field'},[el('label',{},['Start date']), start]),
+      el('div',{class:'field'},[el('label',{},['End date']), end])
+    ]);
+    const out=el('div',{});
+    function calc(){
+      out.innerHTML='';
+      const s=new Date(start.value+'T00:00:00'), e=new Date(end.value+'T00:00:00');
+      if(isNaN(s)||isNaN(e)){ out.appendChild(el('div',{class:'error-msg'},['Please choose two valid dates.'])); return; }
+      let a=s, b=e, sign=1;
+      if(a>b){ [a,b]=[b,a]; sign=-1; }
+      let years=b.getFullYear()-a.getFullYear();
+      let months=b.getMonth()-a.getMonth();
+      let days=b.getDate()-a.getDate();
+      if(days<0){ months--; const prevMonth=new Date(b.getFullYear(), b.getMonth(), 0); days+=prevMonth.getDate(); }
+      if(months<0){ years--; months+=12; }
+      const totalMs = Math.abs(e-s);
+      const totalDays = Math.round(totalMs/86400000);
+      const totalWeeks = (totalDays/7).toFixed(2);
+      const totalHours = Math.round(totalMs/3600000);
+      const totalMinutes = Math.round(totalMs/60000);
+      out.appendChild(resultCard('Difference', `${years}y ${months}m ${days}d`, sign<0?'(end date is before start date)':''));
+      out.appendChild(el('div',{class:'result-grid'},[
+        miniCard('Total days', totalDays), miniCard('Total weeks', totalWeeks), miniCard('Total hours', totalHours.toLocaleString()), miniCard('Total minutes', totalMinutes.toLocaleString())
+      ]));
+    }
+    start.addEventListener('input',calc); end.addEventListener('input',calc);
+    c.append(row,out); calc();
+    return c;
+  }
+  function addSubUI(){
+    const c=el('div',{});
+    const base=el('input',{type:'date'}); base.value=new Date().toISOString().slice(0,10);
+    const yrs=numField('Years','0'); yrs.input.value='0';
+    const mos=numField('Months','0'); mos.input.value='0';
+    const wks=numField('Weeks','0'); wks.input.value='0';
+    const dys=numField('Days','0'); dys.input.value='0';
+    const hrs=numField('Hours','0'); hrs.input.value='0';
+    const mins=numField('Minutes','0'); mins.input.value='0';
+    const opSel = selectField('Operation',[['add','Add'],['sub','Subtract']]);
+    const row1=el('div',{class:'field-row'},[el('div',{class:'field'},[el('label',{},['Starting date']), base]), opSel.field]);
+    const row2=el('div',{class:'field-row'},[yrs.field,mos.field,wks.field,dys.field,hrs.field,mins.field]);
+    const out=el('div',{});
+    function calc(){
+      out.innerHTML='';
+      const d=new Date(base.value+'T00:00:00');
+      if(isNaN(d)){ out.appendChild(el('div',{class:'error-msg'},['Choose a valid starting date.'])); return; }
+      const sign = opSel.input.value==='add'?1:-1;
+      const Y=parseInt(yrs.input.value)||0, M=parseInt(mos.input.value)||0, W=parseInt(wks.input.value)||0, D=parseInt(dys.input.value)||0, H=parseInt(hrs.input.value)||0, Mi=parseInt(mins.input.value)||0;
+      const result=new Date(d);
+      result.setFullYear(result.getFullYear()+sign*Y);
+      result.setMonth(result.getMonth()+sign*M);
+      result.setDate(result.getDate()+sign*(W*7+D));
+      result.setHours(result.getHours()+sign*H);
+      result.setMinutes(result.getMinutes()+sign*Mi);
+      const opts={weekday:'long', year:'numeric', month:'long', day:'numeric'};
+      out.appendChild(resultCard('Resulting date', result.toLocaleDateString('en-US', opts), result.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})));
+    }
+    [base,yrs.input,mos.input,wks.input,dys.input,hrs.input,mins.input,opSel.input].forEach(i=>i.addEventListener('input',calc));
+    c.append(row1,row2,out); calc();
+    return c;
+  }
+  renderBody();
+  wrap.append(tabs, body);
+  root.appendChild(wrap);
+};
+
+/* ---- FRACTION ---- */
+Renderers.fraction = function(root){
+  const wrap=el('div',{});
+  function parseFraction(str){
+    str = str.trim();
+    if(str==='') throw new Error('empty');
+    let neg=false;
+    if(str.startsWith('-')){ neg=true; str=str.slice(1).trim(); }
+    if(str.includes(' ')){
+      const [whole, frac] = str.split(' ');
+      const [n,d] = frac.split('/').map(Number);
+      if(!d) throw new Error('bad');
+      let val = (Math.abs(Number(whole))*d+Number(n));
+      return {n: (neg?-1:1)*val, d};
+    }
+    if(str.includes('/')){
+      const [n,d]=str.split('/').map(Number);
+      if(isNaN(n)||isNaN(d)||d===0) throw new Error('bad');
+      return {n:(neg?-1:1)*n, d};
+    }
+    const w = Number(str);
+    if(isNaN(w)) throw new Error('bad');
+    return {n:(neg?-1:1)*w, d:1};
+  }
+  function simplify(n,d){
+    if(d<0){ n=-n; d=-d; }
+    const g=gcd(n,d);
+    return {n:n/g, d:d/g};
+  }
+  function toMixed(n,d){
+    const sign = n<0?-1:1; n=Math.abs(n);
+    const whole=Math.floor(n/d); const rem=n%d;
+    let s = sign<0?'-':'';
+    if(whole>0 && rem>0) return s+`${whole} ${rem}/${d}`;
+    if(whole>0 && rem===0) return s+`${whole}`;
+    return s+`${n}/${d}`;
+  }
+  const f1 = el('input',{value:'1/2', placeholder:'e.g. 1/2 or 1 1/2'});
+  const f2 = el('input',{value:'3/4', placeholder:'e.g. 3/4'});
+  const opSel = selectField('Operation',[['+','Add (+)'],['-','Subtract (−)'],['*','Multiply (×)'],['/','Divide (÷)']]);
+  const row = el('div',{class:'field-row'},[
+    el('div',{class:'field'},[el('label',{},['Fraction A']), f1]),
+    opSel.field,
+    el('div',{class:'field'},[el('label',{},['Fraction B']), f2])
+  ]);
+  const out=el('div',{});
+  function calc(){
+    out.innerHTML='';
+    try{
+      const a=parseFraction(f1.value), b=parseFraction(f2.value);
+      let n,d;
+      const op=opSel.input.value;
+      if(op==='+'){ n=a.n*b.d+b.n*a.d; d=a.d*b.d; }
+      if(op==='-'){ n=a.n*b.d-b.n*a.d; d=a.d*b.d; }
+      if(op==='*'){ n=a.n*b.n; d=a.d*b.d; }
+      if(op==='/'){ if(b.n===0) throw new Error('Cannot divide by zero'); n=a.n*b.d; d=a.d*b.n; }
+      const s=simplify(n,d);
+      const opSym={'+':'+','-':'−','*':'×','/':'÷'}[op];
+      out.appendChild(resultCard(`${f1.value} ${opSym} ${f2.value}`, `${s.n}/${s.d}`, ''));
+      out.appendChild(el('div',{class:'result-grid'},[
+        miniCard('Mixed number', toMixed(s.n,s.d)), miniCard('Decimal', fmt(s.n/s.d,6))
+      ]));
+    }catch(e){
+      out.appendChild(el('div',{class:'error-msg'},[e.message==='Cannot divide by zero'?e.message:'Enter valid fractions, e.g. 1/2, 3, or 1 1/2.']));
+    }
+  }
+  [f1,f2,opSel.input].forEach(i=>i.addEventListener('input',calc));
+  wrap.append(row,out); calc();
+  root.appendChild(wrap);
+};
+
+/* ---- PERCENTAGE ---- */
+Renderers.percentage = function(root){
+  const wrap=el('div',{});
+  const modes=[
+    {id:'of', label:'What is X% of Y?'},
+    {id:'isWhatPct', label:'X is what % of Y?'},
+    {id:'increase', label:'Percentage increase'},
+    {id:'decrease', label:'Percentage decrease'},
+    {id:'diff', label:'Percentage difference'},
+    {id:'add', label:'Add percentage to Y'},
+    {id:'subtract', label:'Subtract percentage from Y'}
+  ];
+  let mode='of';
+  const modeGrid = el('div',{class:'percent-modes'});
+  modes.forEach(m=>modeGrid.appendChild(el('button',{class:'mode-card'+(m.id===mode?' active':''), onclick:()=>{ mode=m.id; [...modeGrid.children].forEach(c=>c.classList.remove('active')); event.currentTarget.classList.add('active'); calc(); }},[m.label])));
+  const x = numField('X','20'); x.input.value='20';
+  const y = numField('Y','80'); y.input.value='80';
+  const row = el('div',{class:'field-row'},[x.field,y.field]);
+  const out=el('div',{});
+  function calc(){
+    out.innerHTML='';
+    const X=parseFloat(x.input.value), Y=parseFloat(y.input.value);
+    if(!isFinite(X)||!isFinite(Y)){ out.appendChild(el('div',{class:'error-msg'},['Enter valid numbers for X and Y.'])); return; }
+    let value, formula, label;
+    if(mode==='of'){ value=(X/100)*Y; formula=`(X ÷ 100) × Y`; label=`${X}% of ${Y}`; }
+    else if(mode==='isWhatPct'){ if(Y===0){ out.appendChild(el('div',{class:'error-msg'},['Y cannot be zero.'])); return;} value=(X/Y)*100; formula='(X ÷ Y) × 100'; label=`${X} as a % of ${Y}`; }
+    else if(mode==='increase'){ if(X===0){ out.appendChild(el('div',{class:'error-msg'},['X cannot be zero.'])); return;} value=((Y-X)/X)*100; formula='((Y − X) ÷ X) × 100'; label=`Increase from ${X} to ${Y}`; }
+    else if(mode==='decrease'){ if(X===0){ out.appendChild(el('div',{class:'error-msg'},['X cannot be zero.'])); return;} value=((X-Y)/X)*100; formula='((X − Y) ÷ X) × 100'; label=`Decrease from ${X} to ${Y}`; }
+    else if(mode==='diff'){ if(X===0&&Y===0){ out.appendChild(el('div',{class:'error-msg'},['X and Y cannot both be zero.'])); return;} value=(Math.abs(X-Y)/((X+Y)/2))*100; formula='|X − Y| ÷ ((X+Y)/2) × 100'; label=`Difference between ${X} and ${Y}`; }
+    else if(mode==='add'){ value=Y+(X/100)*Y; formula='Y + (X ÷ 100) × Y'; label=`${Y} plus ${X}%`; }
+    else if(mode==='subtract'){ value=Y-(X/100)*Y; formula='Y − (X ÷ 100) × Y'; label=`${Y} minus ${X}%`; }
+    if(!isFinite(value)){ out.appendChild(el('div',{class:'error-msg'},['Invalid calculation.'])); return; }
+    const suffix = (mode==='of'||mode==='add'||mode==='subtract')?'':'%';
+    out.appendChild(resultCard(label, fmt(value,4)+suffix, formula));
+  }
+  [x.input,y.input].forEach(i=>i.addEventListener('input',calc));
+  wrap.append(modeGrid,row,out); calc();
+  root.appendChild(wrap);
+};
+
+/* ---- MATRIX ---- */
+Renderers.matrix = function(root){
+  const wrap=el('div',{});
+  let size=2;
+  const sizeSel = el('div',{class:'tabs'});
+  [2,3,4].forEach(s=>sizeSel.appendChild(el('button',{class:'tab-btn'+(s===size?' active':''), onclick:()=>{ size=s; [...sizeSel.children].forEach(b=>b.classList.remove('active')); event.target.classList.add('active'); buildGrids(); }},[s+'×'+s])));
+  const opSel = el('div',{class:'tabs'});
+  const ops=[['add','A + B'],['sub','A − B'],['mul','A × B'],['scalar','k × A'],['transpose','Aᵀ'],['det','det(A)'],['inverse','A⁻¹']];
+  let op='add';
+  ops.forEach(([id,label])=>opSel.appendChild(el('button',{class:'tab-btn'+(id===op?' active':''), onclick:()=>{ op=id; [...opSel.children].forEach(b=>b.classList.remove('active')); event.target.classList.add('active'); compute(); }},[label])));
+  const gridsWrap = el('div',{class:'matrix-pair'});
+  const scalarField = numField('Scalar k','2'); scalarField.input.value='2';
+  const out = el('div',{style:'margin-top:18px;'});
+  let gridA, gridB;
+
+  function makeGrid(n, defaultIdentity){
+    const g = el('div',{class:'matrix-grid', style:`grid-template-columns:repeat(${n},1fr);`});
+    for(let i=0;i<n;i++) for(let j=0;j<n;j++){
+      const v = defaultIdentity ? (i===j?1:0) : (i===j?1:0);
+      g.appendChild(el('input',{value:String(v), 'data-r':i, 'data-c':j}));
+    }
+    return g;
+  }
+  function readGrid(g,n){
+    const m=[]; for(let i=0;i<n;i++){ m.push([]); for(let j=0;j<n;j++){ m[i].push(0); } }
+    [...g.querySelectorAll('input')].forEach(inp=>{
+      const r=+inp.dataset.r, c=+inp.dataset.c, v=parseFloat(inp.value);
+      m[r][c] = isNaN(v)?NaN:v;
+    });
+    return m;
+  }
+  function hasNaN(m){ return m.some(row=>row.some(v=>isNaN(v))); }
+  function matAdd(a,b,sign){ return a.map((row,i)=>row.map((v,j)=>v+sign*b[i][j])); }
+  function matMul(a,b){
+    const n=a.length, m=b[0].length, k=b.length;
+    const r=Array.from({length:n},()=>Array(m).fill(0));
+    for(let i=0;i<n;i++) for(let j=0;j<m;j++) for(let p=0;p<k;p++) r[i][j]+=a[i][p]*b[p][j];
+    return r;
+  }
+  function matScalar(a,k){ return a.map(row=>row.map(v=>v*k)); }
+  function matTranspose(a){ return a[0].map((_,j)=>a.map(row=>row[j])); }
+  function matMinor(a,ri,ci){ return a.filter((_,i)=>i!==ri).map(row=>row.filter((_,j)=>j!==ci)); }
+  function matDet(a){
+    const n=a.length;
+    if(n===1) return a[0][0];
+    if(n===2) return a[0][0]*a[1][1]-a[0][1]*a[1][0];
+    let det=0;
+    for(let j=0;j<n;j++){ det += (j%2===0?1:-1)*a[0][j]*matDet(matMinor(a,0,j)); }
+    return det;
+  }
+  function matInverse(a){
+    const n=a.length; const det=matDet(a);
+    if(Math.abs(det)<1e-10) return null;
+    const adj = Array.from({length:n},()=>Array(n).fill(0));
+    for(let i=0;i<n;i++) for(let j=0;j<n;j++){
+      const cof=(( (i+j)%2===0)?1:-1)*matDet(matMinor(a,i,j));
+      adj[j][i]=cof; // transpose for adjugate
+    }
+    return adj.map(row=>row.map(v=>v/det));
+  }
+  function renderMatrix(m){
+    const n=m.length;
+    const g = el('div',{class:'matrix-grid', style:`grid-template-columns:repeat(${n},1fr);`});
+    m.forEach(row=>row.forEach(v=>g.appendChild(el('div',{style:'width:56px;height:44px;display:flex;align-items:center;justify-content:center;background:#0a0a0a;border:1px solid var(--border);border-radius:6px;font-family:var(--font-mono);font-size:12.5px;'},[isFinite(v)?fmt(v,4):'—']))));
+    return g;
+  }
+  function compute(){
+    out.innerHTML='';
+    const a = readGrid(gridA, size);
+    const needsB = op==='add'||op==='sub'||op==='mul';
+    const b = needsB ? readGrid(gridB, size) : null;
+    if(hasNaN(a) || (needsB && hasNaN(b))){ out.appendChild(el('div',{class:'error-msg'},['All matrix cells must contain valid numbers.'])); return; }
+    try{
+      if(op==='add'){ out.appendChild(renderMatrix(matAdd(a,b,1))); }
+      else if(op==='sub'){ out.appendChild(renderMatrix(matAdd(a,b,-1))); }
+      else if(op==='mul'){ out.appendChild(renderMatrix(matMul(a,b))); }
+      else if(op==='scalar'){ const k=parseFloat(scalarField.input.value); if(isNaN(k)){ out.appendChild(el('div',{class:'error-msg'},['Enter a valid scalar value.'])); return;} out.appendChild(renderMatrix(matScalar(a,k))); }
+      else if(op==='transpose'){ out.appendChild(renderMatrix(matTranspose(a))); }
+      else if(op==='det'){ const d=matDet(a); out.appendChild(resultCard('Determinant', fmt(d,6), '')); }
+      else if(op==='inverse'){ const inv=matInverse(a); if(!inv){ out.appendChild(el('div',{class:'error-msg'},['This matrix is singular and does not have an inverse.'])); return; } out.appendChild(renderMatrix(inv)); }
+    }catch(e){ out.appendChild(el('div',{class:'error-msg'},['Invalid matrix operation.'])); }
+  }
+  function buildGrids(){
+    gridsWrap.innerHTML='';
+    gridA = makeGrid(size,true);
+    gridB = makeGrid(size,true);
+    const bothNeeded = ['add','sub','mul'].includes(op);
+    const blockA = el('div',{},[el('div',{class:'matrix-label'},['Matrix A']), gridA]);
+    gridsWrap.appendChild(blockA);
+    if(bothNeeded){ const blockB=el('div',{},[el('div',{class:'matrix-label'},['Matrix B']), gridB]); gridsWrap.appendChild(blockB); }
+    if(op==='scalar'){ gridsWrap.appendChild(el('div',{},[scalarField.field])); }
+    gridsWrap.querySelectorAll('input').forEach(inp=>inp.addEventListener('input',compute));
+    scalarField.input.removeEventListener?.('input',compute);
+    scalarField.input.addEventListener('input',compute);
+    compute();
+  }
+  // re-hook opSel to rebuild grids too (need B only for some ops)
+  [...opSel.children].forEach((btn,idx)=>{
+    btn.addEventListener('click',()=>{ buildGrids(); });
+  });
+  buildGrids();
+  wrap.append(sizeSel, opSel, gridsWrap, out);
+  root.appendChild(wrap);
+};
+
+/* ---- STATISTICS ---- */
+Renderers.statistics = function(root){
+  const wrap=el('div',{});
+  const input = el('input',{value:'10, 20, 30, 40, 50', placeholder:'e.g. 10, 20, 30, 40, 50'});
+  const field = el('div',{class:'field'},[el('label',{},['Data set (comma-separated values)']), input]);
+  const out = el('div',{});
+  function percentile(sorted, p){
+    const idx = (p/100)*(sorted.length-1);
+    const lo=Math.floor(idx), hi=Math.ceil(idx);
+    if(lo===hi) return sorted[lo];
+    return sorted[lo] + (sorted[hi]-sorted[lo])*(idx-lo);
+  }
+  function calc(){
+    out.innerHTML='';
+    const nums = input.value.split(',').map(s=>parseFloat(s.trim())).filter(v=>!isNaN(v));
+    if(nums.length===0){ out.appendChild(el('div',{class:'error-msg'},['Enter at least one valid number, separated by commas.'])); return; }
+    const sorted = [...nums].sort((a,b)=>a-b);
+    const count = nums.length;
+    const sum = nums.reduce((a,b)=>a+b,0);
+    const mean = sum/count;
+    const mid = Math.floor(count/2);
+    const median = count%2===0 ? (sorted[mid-1]+sorted[mid])/2 : sorted[mid];
+    const freq={}; let maxFreq=0;
+    nums.forEach(n=>{ freq[n]=(freq[n]||0)+1; maxFreq=Math.max(maxFreq,freq[n]); });
+    let modes = Object.keys(freq).filter(k=>freq[k]===maxFreq).map(Number);
+    const modeStr = maxFreq===1 ? 'No mode' : modes.join(', ');
+    const min = sorted[0], max = sorted[sorted.length-1], range = max-min;
+    const variance = count>1 ? nums.reduce((a,v)=>a+Math.pow(v-mean,2),0)/(count-1) : 0;
+    const stddev = Math.sqrt(variance);
+    const q1 = percentile(sorted,25), q2=percentile(sorted,50), q3=percentile(sorted,75);
+    out.appendChild(el('div',{class:'result-grid'},[
+      miniCard('Count', count), miniCard('Sum', fmt(sum)), miniCard('Mean', fmt(mean,4)), miniCard('Median', fmt(median,4)),
+      miniCard('Mode', modeStr), miniCard('Minimum', fmt(min)), miniCard('Maximum', fmt(max)), miniCard('Range', fmt(range)),
+      miniCard('Variance', fmt(variance,4)), miniCard('Std deviation', fmt(stddev,4)),
+      miniCard('Q1 (25th pct)', fmt(q1,4)), miniCard('Q3 (75th pct)', fmt(q3,4))
+    ]));
+    out.appendChild(el('div',{class:'section-title'},['Distribution']));
+    const barsWrap = el('div',{style:'display:flex;align-items:flex-end;gap:4px;height:100px;padding:10px 0;'});
+    const maxV = Math.max(...sorted.map(Math.abs),1);
+    sorted.forEach(v=>{
+      const h = Math.max(4, (Math.abs(v)/maxV)*90);
+      barsWrap.appendChild(el('div',{title:String(v), style:`flex:1;background:linear-gradient(180deg,#fff,#666);height:${h}px;border-radius:2px 2px 0 0;min-width:3px;`}));
+    });
+    out.appendChild(barsWrap);
+  }
+  input.addEventListener('input',calc);
+  wrap.append(field, out); calc();
+  root.appendChild(wrap);
+};
+
+/* ============================= CALC OVERLAY WIRING ============================= */
+const calcOverlay = document.getElementById('calc-overlay');
+const calcTitle = document.getElementById('calc-title');
+const calcSubtitle = document.getElementById('calc-subtitle');
+const calcNav = document.getElementById('calc-nav');
+const calcBody = document.getElementById('calc-body');
+
+CALCS.forEach(c=>{
+  calcNav.appendChild(el('button',{class:'calc-nav-btn', 'data-id':c.id, onclick:()=>openCalculator(c.id)},[c.short]));
+});
+
+let activeKeyHandler=null;
+function openCalculator(id){
+  const meta = CALCS.find(c=>c.id===id);
+  if(!meta) return;
+  state.currentCalc = id;
+  calcTitle.textContent = meta.name;
+  calcSubtitle.textContent = 'Professional calculation tools';
+  calcBody.innerHTML='';
+  const holder = el('div',{});
+  holder._keyHandler=null;
+  Renderers[id](holder);
+  calcBody.appendChild(holder);
+  [...calcNav.children].forEach(b=>b.classList.toggle('active', b.dataset.id===id));
+  calcOverlay.classList.add('open');
+  document.removeEventListener('keydown', activeKeyHandler||(()=>{}));
+  activeKeyHandler = holder._keyHandler;
+  if(activeKeyHandler) document.addEventListener('keydown', activeKeyHandler);
+  document.getElementById('search-modal').classList.remove('open');
+}
+function closeCalculator(){
+  calcOverlay.classList.remove('open');
+  state.currentCalc=null;
+  if(activeKeyHandler) document.removeEventListener('keydown', activeKeyHandler);
+}
+document.getElementById('btn-calc-close').addEventListener('click', closeCalculator);
+document.getElementById('btn-calc-back').addEventListener('click', closeCalculator);
+document.getElementById('btn-calc-search').addEventListener('click', ()=>openSearch());
+
+/* ============================= SEARCH ============================= */
+const searchModal = document.getElementById('search-modal');
+const searchInput = document.getElementById('search-input');
+const searchResults = document.getElementById('search-results');
+function renderSearch(q){
+  searchResults.innerHTML='';
+  const query=(q||'').toLowerCase().trim();
+  const matches = CALCS.filter(c=> !query || c.name.toLowerCase().includes(query) || c.kw.includes(query));
+  (matches.length?matches:CALCS).forEach((c,i)=>{
+    const r = el('div',{class:'search-result'+(i===0?' sel':''), tabindex:'0', onclick:()=>{ closeSearch(); openCalculator(c.id); }},[
+      el('span',{},[c.name]), el('span',{},['↵'])
+    ]);
+    searchResults.appendChild(r);
+  });
+}
+function openSearch(){
+  searchModal.classList.add('open');
+  searchInput.value=''; renderSearch(''); setTimeout(()=>searchInput.focus(),50);
+}
+function closeSearch(){ searchModal.classList.remove('open'); }
+searchInput.addEventListener('input', e=>renderSearch(e.target.value));
+searchInput.addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ const first=searchResults.querySelector('.search-result'); if(first) first.click(); }
+  if(e.key==='Escape'){ closeSearch(); }
+});
+searchModal.addEventListener('click', e=>{ if(e.target===searchModal) closeSearch(); });
+document.getElementById('btn-search').addEventListener('click', openSearch);
+document.getElementById('btn-search-fb').addEventListener('click', openSearch);
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openSearch(); }
+  if(e.key==='Escape'){
+    if(searchModal.classList.contains('open')) closeSearch();
+    else if(document.getElementById('settings-panel').classList.contains('open')) toggleSettings(false);
+    else if(calcOverlay.classList.contains('open')) closeCalculator();
+  }
+});
+
+/* ============================= SETTINGS ============================= */
+const settingsPanel = document.getElementById('settings-panel');
+function toggleSettings(force){
+  const open = force!==undefined?force:!settingsPanel.classList.contains('open');
+  settingsPanel.classList.toggle('open', open);
+}
+document.getElementById('btn-settings').addEventListener('click',()=>toggleSettings());
+document.getElementById('btn-settings-fb').addEventListener('click',()=>toggleSettings());
+document.addEventListener('click', e=>{
+  if(settingsPanel.classList.contains('open') && !settingsPanel.contains(e.target) && e.target.id!=='btn-settings' && e.target.id!=='btn-settings-fb' && !e.target.closest('#btn-settings') && !e.target.closest('#btn-settings-fb')){
+    toggleSettings(false);
+  }
+});
+function applySwitch(btn,key){
+  btn.classList.toggle('on', !!state.settings[key]);
+  btn.addEventListener('click', ()=>{
+    state.settings[key] = !state.settings[key];
+    btn.classList.toggle('on', state.settings[key]);
+    if(key==='reducedMotion') document.body.classList.toggle('reduced-motion', state.settings[key]);
+  });
+}
+applySwitch(document.getElementById('toggle-reduced'),'reducedMotion');
+applySwitch(document.getElementById('toggle-sound'),'sound');
+document.body.classList.toggle('reduced-motion', state.settings.reducedMotion);
+const segQuality = document.getElementById('seg-quality');
+[...segQuality.children].forEach(btn=>{
+  btn.classList.toggle('active', btn.dataset.q===state.settings.quality);
+  btn.addEventListener('click',()=>{ state.settings.quality=btn.dataset.q; [...segQuality.children].forEach(b=>b.classList.remove('active')); btn.classList.add('active'); });
+});
+document.getElementById('btn-clear-history').addEventListener('click',()=>{
+  CALCS.forEach(c=>state.history[c.id]=[]);
+});
+
+/* ============================= FALLBACK GRID ============================= */
+const fallbackGrid = document.getElementById('fallback-grid');
+CALCS.forEach((c,i)=>{
+  fallbackGrid.appendChild(el('button',{class:'fallback-card', onclick:()=>openCalculator(c.id)},[
+    el('div',{class:'fc-num'},[String(i+1).padStart(2,'0')]),
+    el('h3',{},[c.name]),
+    el('p',{},['Open this calculator'])
+  ]));
+});
+
+/* ============================= LANDING / LOADING FLOW ============================= */
+const landing = document.getElementById('landing');
+const loading = document.getElementById('loading');
+const stage = document.getElementById('stage');
+const fallback = document.getElementById('fallback');
+const loadStatus = document.getElementById('load-status');
+const loadBarFill = document.getElementById('load-bar-fill');
+
+function detectWebGL(){
+  try{
+    const c = document.createElement('canvas');
+    return !!(window.WebGLRenderingContext && (c.getContext('webgl')||c.getContext('experimental-webgl')));
+  }catch(e){ return false; }
+}
+state.webglOK = detectWebGL() && typeof THREE!=='undefined';
+
+function startExperience(){
+  landing.classList.add('hidden');
+  loading.classList.remove('hidden');
+  const messages = state.webglOK
+    ? ['Initializing calculation environment...','Calibrating 3D stations...','Placing hotspots...','Ready.']
+    : ['Initializing calculation environment...','3D Mode Unavailable','Switching to optimized 2D mode...','Ready.'];
+  let step=0;
+  loadStatus.textContent = messages[0];
+  loadBarFill.style.width='10%';
+  const iv = setInterval(()=>{
+    step++;
+    loadBarFill.style.width = Math.min(100, 20+step*28)+'%';
+    if(step < messages.length) loadStatus.textContent = messages[step];
+    if(step>=messages.length-1){
+      clearInterval(iv);
+      setTimeout(()=>{
+        loading.classList.add('hidden');
+        if(state.webglOK){ stage.classList.remove('hidden'); init3D(); }
+        else{ fallback.classList.remove('hidden'); }
+      }, 280);
+    }
+  }, prefersReduced()?60:280);
+}
+document.getElementById('btn-explore').addEventListener('click', startExperience);
+document.getElementById('btn-viewall').addEventListener('click', ()=>{
+  landing.classList.add('hidden');
+  fallback.classList.remove('hidden');
+});
+
+/* ============================= 3D SCENE ============================= */
+let three = null;
+function init3D(){
+  if(three) { three.onResize(); return; }
+  const canvas = document.getElementById('three-canvas');
+  const hotspotLayer = document.getElementById('hotspot-layer');
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x000000, 0.028);
+
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 200);
+  let camDist = 26, camYaw = 0.6, camPitch = 0.5;
+  function updateCamera(){
+    camPitch = clamp(camPitch, 0.15, 1.4);
+    camDist = clamp(camDist, 12, 42);
+    camera.position.set(
+      Math.sin(camYaw)*Math.cos(camPitch)*camDist,
+      Math.sin(camPitch)*camDist*0.7+3,
+      Math.cos(camYaw)*Math.cos(camPitch)*camDist
+    );
+    camera.lookAt(0, focusHeight, 0);
+  }
+  let focusHeight = 2;
+
+  let renderer;
+  try{
+    renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
+  }catch(e){ state.webglOK=false; document.getElementById('stage').classList.add('hidden'); document.getElementById('fallback').classList.remove('hidden'); return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x000000, 1);
+
+  // lighting
+  scene.add(new THREE.AmbientLight(0x606060, 1.1));
+  const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(10,20,10); scene.add(key);
+  const rim = new THREE.DirectionalLight(0x8899ff, 0.25); rim.position.set(-10,5,-10); scene.add(rim);
+  const pt = new THREE.PointLight(0xffffff, 0.6, 40); pt.position.set(0,8,0); scene.add(pt);
+
+  // floor grid
+  const grid = new THREE.GridHelper(60, 60, 0x333333, 0x181818);
+  grid.position.y=-4;
+  scene.add(grid);
+  const floorGeo = new THREE.CircleGeometry(30,64);
+  const floorMat = new THREE.MeshStandardMaterial({color:0x050505, roughness:0.9, metalness:0.1});
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x=-Math.PI/2; floor.position.y=-4.02;
+  scene.add(floor);
+
+  // central core
+  const coreGeo = new THREE.IcosahedronGeometry(2.2, 1);
+  const coreMat = new THREE.MeshStandardMaterial({color:0x0d0d0d, metalness:0.6, roughness:0.25, wireframe:false, emissive:0x111111});
+  const core = new THREE.Mesh(coreGeo, coreMat);
+  core.position.y=2;
+  scene.add(core);
+  const coreWireGeo = new THREE.IcosahedronGeometry(2.35, 1);
+  const coreWire = new THREE.Mesh(coreWireGeo, new THREE.MeshBasicMaterial({color:0xffffff, wireframe:true, transparent:true, opacity:0.12}));
+  coreWire.position.y=2;
+  scene.add(coreWire);
+
+  // particles
+  const particleCount = 220;
+  const pGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount*3);
+  for(let i=0;i<particleCount;i++){
+    const r = 10+Math.random()*20;
+    const a = Math.random()*Math.PI*2;
+    positions[i*3] = Math.cos(a)*r;
+    positions[i*3+1] = Math.random()*14-2;
+    positions[i*3+2] = Math.sin(a)*r;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  const pMat = new THREE.PointsMaterial({color:0xffffff, size:0.045, transparent:true, opacity:0.35});
+  const particles = new THREE.Points(pGeo,pMat);
+  scene.add(particles);
+
+  // station geometries
+  const geoFns = [
+    ()=>new THREE.BoxGeometry(1.6,1.6,1.6),
+    ()=>new THREE.OctahedronGeometry(1.3,0),
+    ()=>new THREE.ConeGeometry(1.1,1.9,5),
+    ()=>new THREE.TorusGeometry(1,0.38,12,32),
+    ()=>new THREE.IcosahedronGeometry(1.15,0),
+    ()=>new THREE.DodecahedronGeometry(1.1,0),
+    ()=>new THREE.CylinderGeometry(0.9,0.9,1.7,20),
+    ()=>new THREE.TetrahedronGeometry(1.35,0),
+    ()=>new THREE.SphereGeometry(1.1,20,16)
+  ];
+  const stationCount = CALCS.length;
+  const radius = 9.5;
+  const stations = CALCS.map((c,i)=>{
+    const angle = (i/stationCount)*Math.PI*2;
+    const mat = new THREE.MeshStandardMaterial({color:0xe8e8e8, metalness:0.35, roughness:0.35, emissive:0x0a0a0a});
+    const mesh = new THREE.Mesh(geoFns[i%geoFns.length](), mat);
+    const baseY = 1.4 + (i%3)*0.6;
+    mesh.position.set(Math.cos(angle)*radius, baseY, Math.sin(angle)*radius);
+    scene.add(mesh);
+    return {calc:c, mesh, baseY, angle, phase:Math.random()*Math.PI*2};
+  });
+
+  // hotspot DOM elements
+  const hotspotEls = stations.map((s,i)=>{
+    const h = el('button',{class:'hotspot', 'aria-label':'Open '+s.calc.name, onclick:()=>selectStation(s)},[
+      el('div',{class:'hotspot-ring'}),
+      el('div',{class:'hotspot-label'},[el('span',{class:'hotspot-num'},[String(i+1).padStart(2,'0')]), s.calc.name])
+    ]);
+    hotspotLayer.appendChild(h);
+    return h;
+  });
+
+  // interaction: drag orbit
+  let dragging=false, lastX=0, lastY=0, autoRotate=true;
+  canvas.addEventListener('pointerdown', e=>{ dragging=true; lastX=e.clientX; lastY=e.clientY; autoRotate=false; });
+  window.addEventListener('pointerup', ()=>{ dragging=false; });
+  window.addEventListener('pointermove', e=>{
+    if(!dragging) return;
+    const dx=e.clientX-lastX, dy=e.clientY-lastY;
+    lastX=e.clientX; lastY=e.clientY;
+    camYaw -= dx*0.005;
+    camPitch += dy*0.004;
+  });
+  canvas.addEventListener('wheel', e=>{ e.preventDefault(); camDist += e.deltaY*0.02; }, {passive:false});
+  let touchStartDist=null;
+  canvas.addEventListener('touchstart', e=>{ if(e.touches.length===2){ touchStartDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); } }, {passive:true});
+  canvas.addEventListener('touchmove', e=>{
+    if(e.touches.length===2 && touchStartDist){
+      const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+      camDist += (touchStartDist-d)*0.03;
+      touchStartDist=d;
+    }
+  }, {passive:true});
+
+  let selected=null, transitioning=false, transitionT=0;
+  function selectStation(s){
+    if(transitioning) return;
+    selected=s; transitioning=true; transitionT=0; autoRotate=false;
+    document.getElementById('stage-caption').style.opacity='0';
+  }
+  window.__calc3d_returnToStage = function(){
+    selected=null;
+    document.getElementById('stage-caption').style.opacity='1';
+  };
+
+  const raycaster = new THREE.Raycaster();
+  const projVec = new THREE.Vector3();
+
+  function updateHotspots(){
+    stations.forEach((s,i)=>{
+      projVec.copy(s.mesh.position);
+      projVec.project(camera);
+      const behind = projVec.z>1;
+      const x = (projVec.x*0.5+0.5)*window.innerWidth;
+      const y = (-projVec.y*0.5+0.5)*window.innerHeight;
+      const hEl = hotspotEls[i];
+      if(behind || x<-50 || x>window.innerWidth+50){ hEl.style.display='none'; }
+      else{
+        hEl.style.display='flex';
+        hEl.style.left = x+'px';
+        hEl.style.top = (y-40)+'px';
+      }
+    });
+  }
+
+  const clock = new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    const reduced = prefersReduced();
+
+    if(!reduced){
+      stations.forEach(s=>{ s.mesh.position.y = s.baseY + Math.sin(t*0.8+s.phase)*0.25; s.mesh.rotation.y += 0.004; s.mesh.rotation.x += 0.0015; });
+      core.rotation.y += 0.0015; coreWire.rotation.y -= 0.0022;
+      particles.rotation.y += 0.0003;
+    }
+
+    if(autoRotate && !dragging && !selected && !reduced){ camYaw += 0.0009; }
+
+    if(transitioning && selected){
+      transitionT = Math.min(1, transitionT + 0.02);
+      const ease = 1-Math.pow(1-transitionT,3);
+      const targetYaw = selected.angle + Math.PI;
+      let dy = targetYaw-camYaw; while(dy>Math.PI) dy-=Math.PI*2; while(dy<-Math.PI) dy+=Math.PI*2;
+      camYaw += dy*0.06;
+      camDist += (14-camDist)*0.05;
+      focusHeight += (selected.baseY-focusHeight)*0.06;
+      if(transitionT>=1){
+        transitioning=false;
+        openCalculator(selected.calc.id);
+      }
+    } else if(!selected){
+      focusHeight += (2-focusHeight)*0.04;
+      if(!transitioning) camDist += (26-camDist)*0.01;
+    }
+
+    updateCamera();
+    updateHotspots();
+    renderer.render(scene, camera);
+  }
+  updateCamera();
+  animate();
+
+  function onResize(){
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener('resize', onResize);
+
+  three = {onResize, resume:()=>{ autoRotate=true; }};
+
+  // when returning from a calculator, resume gentle rotation
+  const observer = new MutationObserver(()=>{
+    if(!calcOverlay.classList.contains('open')){
+      autoRotate=true;
+      selected=null; transitioning=false;
+    }
+  });
+  observer.observe(calcOverlay, {attributes:true, attributeFilter:['class']});
+}
+
+})();
+</script>
+</body>
+</html>
